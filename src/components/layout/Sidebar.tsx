@@ -12,9 +12,11 @@ import {
   BarChart3,
   Tags,
   Bookmark,
+  FlaskConical,
   X,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { useMeuExperimento } from '@/hooks/useMeuExperimento'
 
 interface SidebarProps {
   open: boolean
@@ -28,6 +30,10 @@ interface NavItem {
   end?: boolean
   adminOnly?: boolean
   alunoOnly?: boolean
+  /** Oculto para alunos que participam de um experimento em andamento. */
+  ocultoNoExperimento?: boolean
+  /** Visível apenas para participantes de experimento em andamento. */
+  somenteParticipante?: boolean
 }
 
 const navItems: NavItem[] = [
@@ -39,19 +45,25 @@ const navItems: NavItem[] = [
   { to: '/ia', label: 'Conteúdos IA', icon: Sparkles, adminOnly: true },
   { to: '/temas', label: 'Temas', icon: Bookmark, adminOnly: true },
   { to: '/tags', label: 'Tags', icon: Tags, adminOnly: true },
+  { to: '/admin/experimento', label: 'Experimento', icon: FlaskConical, adminOnly: true },
+  // Participante de experimento
+  { to: '/experimento', label: 'Experimento', icon: FlaskConical, alunoOnly: true, somenteParticipante: true },
   // Both (aluno + admin)
-  { to: '/quiz', label: 'Quiz', icon: Brain },
-  { to: '/revisoes', label: 'Revisões', icon: RefreshCcw },
-  { to: '/recomendacoes', label: 'Recomendações', icon: Lightbulb },
-  { to: '/estatisticas', label: 'Estatísticas', icon: BarChart3 },
+  { to: '/quiz', label: 'Quiz', icon: Brain, ocultoNoExperimento: true },
+  { to: '/revisoes', label: 'Revisões', icon: RefreshCcw, ocultoNoExperimento: true },
+  { to: '/recomendacoes', label: 'Recomendações', icon: Lightbulb, ocultoNoExperimento: true },
+  { to: '/estatisticas', label: 'Estatísticas', icon: BarChart3, ocultoNoExperimento: true },
 ]
 
 export function Sidebar({ open, onClose }: SidebarProps) {
   const { isAdmin, isAluno } = useAuth()
+  const { participando } = useMeuExperimento()
 
   const filteredNav = navItems.filter((item) => {
     if (item.adminOnly && !isAdmin) return false
     if (item.alunoOnly && !isAluno) return false
+    if (item.somenteParticipante && !participando) return false
+    if (item.ocultoNoExperimento && participando) return false
     return true
   })
 

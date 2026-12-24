@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Loading } from '@/components/ui/Loading'
 import { Alert } from '@/components/ui/Alert'
 import { ConfirmModal } from '@/components/ui/Modal'
+import { OuvirChines } from '@/components/ui/OuvirChines'
 import { useAsync } from '@/hooks/useAsync'
 import { useToastContext } from '@/context/ToastContext'
 import { exercicioService } from '@/services/exercicioService'
@@ -111,7 +112,10 @@ export function ExerciciosPage() {
       key: 'respostaEsperada',
       header: 'Resposta Esperada',
       render: (e: Exercicio) => (
-        <span className="hanzi text-sm text-slate-600">{e.respostaEsperada}</span>
+        <span className="inline-flex items-center gap-1">
+          <span className="hanzi text-sm text-slate-600">{e.respostaEsperada}</span>
+          <OuvirChines texto={e.respostaEsperada} size="sm" />
+        </span>
       ),
     },
     {

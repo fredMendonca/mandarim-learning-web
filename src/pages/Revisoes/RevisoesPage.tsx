@@ -18,6 +18,7 @@ import { Loading } from '@/components/ui/Loading'
 import { Alert } from '@/components/ui/Alert'
 import { Modal } from '@/components/ui/Modal'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { OuvirChines } from '@/components/ui/OuvirChines'
 import { useFetch } from '@/hooks/useFetch'
 import { useToastContext } from '@/context/ToastContext'
 import { useAuth } from '@/context/AuthContext'
@@ -104,17 +105,12 @@ export function RevisoesPage() {
     fetchData()
   }, [fetchData])
 
-  // Computed: Índice de Aprendizagem
-  const indiceAprendizagem = (() => {
-    if (!indicadores) return 0
-    const { taxaAcertoRevisoes, taxaRetencao, conteudosDominados, conteudosEmAprendizado, conteudosCriticos, revisoesPendentes } = indicadores as any
-    const dominadosRatio = (conteudosDominados / (conteudosDominados + conteudosEmAprendizado || 1)) * 100
-    let indice = (taxaAcertoRevisoes * 0.3) + (taxaRetencao * 0.3) + (dominadosRatio * 0.2) - (conteudosCriticos * 2) - (revisoesPendentes * 1)
-    indice = Math.max(0, Math.min(100, indice))
-    return Math.round(indice)
-  })()
+  // Índice de Aprendizagem: calculado no backend (FormulasAprendizagem.indiceAprendizagem),
+  // combinação convexa normalizada — IA = 0,40·acerto + 0,30·dominados% + 0,15·(100 − críticos%) + 0,15·(100 − pendentes%)
+  const indiceAprendizagem = Math.round(indicadores?.indiceAprendizagem ?? 0)
 
-  const indiceLabel = indiceAprendizagem >= 80 ? 'Excelente' : indiceAprendizagem >= 60 ? 'Bom' : indiceAprendizagem >= 40 ? 'Regular' : 'Precisa melhorar'
+  const indiceLabel = indicadores?.indiceRotulo
+    ?? (indiceAprendizagem >= 80 ? 'Excelente' : indiceAprendizagem >= 60 ? 'Bom' : indiceAprendizagem >= 40 ? 'Regular' : 'Precisa melhorar')
 
   // Computed: Insights
   const insights: string[] = (() => {
@@ -438,17 +434,19 @@ export function RevisoesPage() {
                         onClick={() => setSelectedDetail(r)}
                       >
                         <td className="p-2">{prioridadeBadge(r.prioridade)}</td>
-                        <td className="p-2 font-bold text-base">{r.hanzi}</td>
+                        <td className="p-2 font-bold text-base">
+                          {r.hanzi} <OuvirChines texto={r.hanzi} size="sm" />
+                        </td>
                         <td className="p-2">{r.pinyin}</td>
                         <td className="p-2">{r.traducao}</td>
-                        <td className="p-2">{r.nivel}</td>
+                        <td className="p-2">{r.nivelHsk}</td>
                         <td className="p-2">{r.tema}</td>
                         <td className="p-2">{r.ultimaRevisao?.slice?.(0, 10) ?? '-'}</td>
                         <td className="p-2">{r.proximaRevisao?.slice?.(0, 10) ?? '-'}</td>
                         <td className="p-2">{r.taxaAcerto ?? 0}%</td>
-                        <td className="p-2">{r.tempoMedio ?? '-'}s</td>
+                        <td className="p-2">{r.tempoMedioResposta ?? '-'}s</td>
                         <td className="p-2">{r.probabilidadeEsquecimento ?? 0}%</td>
-                        <td className="p-2">{r.score ?? 0}</td>
+                        <td className="p-2">{r.scorePrioridade ?? 0}</td>
                         <td className="p-2 max-w-[120px] truncate" title={r.motivo}>{r.motivo}</td>
                         <td className="p-2">
                           <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); handleOpenReview(r) }}>
@@ -524,6 +522,7 @@ export function RevisoesPage() {
           <div className="space-y-4">
             <div className="text-center">
               <p className="text-4xl font-bold mb-1">{(reviewItem as any).hanzi}</p>
+              <OuvirChines texto={(reviewItem as any).hanzi} size="lg" />
               <p className="text-lg text-gray-500">{(reviewItem as any).pinyin}</p>
             </div>
 

@@ -15,10 +15,17 @@ import type { Usuario, UsuarioForm } from '@/types'
 const schema = z.object({
   nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres'),
   email: z.string().email('E-mail inválido'),
+  senha: z.string().optional(),
+  role: z.enum(['ALUNO', 'ADMIN']),
   idiomaNativo: z.string().min(2, 'Informe o idioma nativo'),
   nivelHskAtual: z.coerce.number().min(1).max(9),
   ativo: z.boolean(),
 })
+
+const roleOptions = [
+  { value: 'ALUNO', label: 'Aluno' },
+  { value: 'ADMIN', label: 'Administrador' },
+]
 
 interface Props {
   open: boolean
@@ -40,18 +47,21 @@ export function UsuarioModal({ open, onClose, onSuccess, usuario }: Props) {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<UsuarioForm>({
     resolver: zodResolver(schema),
-    defaultValues: { nome: '', email: '', idiomaNativo: 'Português', nivelHskAtual: 1, ativo: true },
+    defaultValues: { nome: '', email: '', senha: '', role: 'ALUNO', idiomaNativo: 'Português', nivelHskAtual: 1, ativo: true },
   })
+
+  const SENHA_PADRAO = 'Aluno@123'
 
   useEffect(() => {
     if (open) {
       reset(
         usuario
-          ? { nome: usuario.nome, email: usuario.email, idiomaNativo: usuario.idiomaNativo, nivelHskAtual: usuario.nivelHskAtual, ativo: usuario.ativo }
-          : { nome: '', email: '', idiomaNativo: 'Português', nivelHskAtual: 1, ativo: true },
+          ? { nome: usuario.nome, email: usuario.email, senha: '', role: (usuario as any).role ?? 'ALUNO', idiomaNativo: usuario.idiomaNativo, nivelHskAtual: usuario.nivelHskAtual, ativo: usuario.ativo }
+          : { nome: '', email: '', senha: '', role: 'ALUNO', idiomaNativo: 'Português', nivelHskAtual: 1, ativo: true },
       )
     }
   }, [open, usuario, reset])
@@ -78,6 +88,31 @@ export function UsuarioModal({ open, onClose, onSuccess, usuario }: Props) {
 
         <Input label="Nome" {...register('nome')} error={errors.nome?.message} />
         <Input label="E-mail" type="email" {...register('email')} error={errors.email?.message} />
+
+        <div>
+          <Input
+            label={usuario ? 'Nova Senha (deixe vazio para manter)' : 'Senha'}
+            type="text"
+            placeholder={usuario ? 'Deixe em branco para não alterar' : 'Senha de acesso'}
+            {...register('senha')}
+            error={errors.senha?.message}
+          />
+          <button
+            type="button"
+            onClick={() => setValue('senha', SENHA_PADRAO)}
+            className="mt-1 text-xs text-primary-600 hover:text-primary-700 hover:underline"
+          >
+            Usar senha padrão ({SENHA_PADRAO})
+          </button>
+        </div>
+
+        <Select
+          label="Perfil"
+          options={roleOptions}
+          {...register('role')}
+          error={errors.role?.message}
+        />
+
         <Input label="Idioma Nativo" {...register('idiomaNativo')} error={errors.idiomaNativo?.message} />
 
         <Select

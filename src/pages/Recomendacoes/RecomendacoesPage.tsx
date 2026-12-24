@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Loading } from '@/components/ui/Loading'
 import { Alert } from '@/components/ui/Alert'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { OuvirChines } from '@/components/ui/OuvirChines'
 import { useAuth } from '@/context/AuthContext'
 import { useToastContext } from '@/context/ToastContext'
 import { useFetch } from '@/hooks/useFetch'
@@ -231,6 +232,7 @@ export function RecomendacoesPage() {
                         <div>
                           <div className="flex items-baseline gap-2">
                             <span className="hanzi text-lg font-medium text-slate-800">{rec.hanzi}</span>
+                            <OuvirChines texto={rec.hanzi} size="sm" className="self-center" />
                             <span className="text-sm text-slate-500">{rec.pinyin}</span>
                             <span className="text-sm text-slate-600">— {rec.traducao}</span>
                           </div>

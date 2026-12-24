@@ -13,6 +13,8 @@ export interface Usuario {
 export interface UsuarioForm {
   nome: string
   email: string
+  senha?: string
+  role?: string
   idiomaNativo: string
   nivelHskAtual: number
   ativo: boolean
@@ -235,6 +237,33 @@ export interface ConteudoIA {
   status: 'PENDENTE' | 'APROVADO' | 'REJEITADO'
   tempoProcessamentoMs?: number
   dataCriacao?: string
+  /** Relatório dos critérios automáticos C1–C8 / L1 */
+  validacao?: ValidacaoLoteIA
+  motivoRejeicao?: string
+}
+
+export interface VerificacaoIA {
+  codigo: string
+  descricao: string
+  aprovado: boolean
+  severidade: 'ERRO' | 'ALERTA'
+}
+
+export interface ValidacaoItemIA {
+  indice: number
+  hanzi: string
+  aprovado: boolean
+  alertas: number
+  verificacoes: VerificacaoIA[]
+}
+
+export interface ValidacaoLoteIA {
+  quantidadeSolicitada: number
+  quantidadeGerada: number
+  quantidadeConforme: boolean
+  itensValidos: number
+  taxaConformidade: number
+  itens: ValidacaoItemIA[]
 }
 
 // Request para gerar mais exemplos de um conteúdo existente
@@ -305,6 +334,9 @@ export interface IndicadoresRevisaoResponse {
   tempoMedioResposta: number
   conteudosDominados: number
   conteudosEmAprendizado: number
+  /** Índice de aprendizagem ∈ [0, 100], calculado no backend */
+  indiceAprendizagem?: number
+  indiceRotulo?: string
   evolucaoDesempenho: { data: string; taxaAcerto: number; tempoMedio: number }[]
   evolucaoRetencao: { data: string; retencao: number }[]
   errosPorTema: { tema: string; quantidade: number }[]
