@@ -27,9 +27,9 @@ export const iaService = {
   aprovar: (id: string) =>
     api.put<ConteudoIA>(`${BASE}/${id}/aprovar`).then((r) => r.data),
 
-  // Rejeita / exclui um conteúdo pendente
-  rejeitar: (id: string) =>
-    api.delete(`${BASE}/${id}`).then((r) => r.data),
+  // Rejeita um conteúdo pendente, registrando o motivo informado pelo revisor
+  rejeitar: (id: string, motivo?: string) =>
+    api.delete(`${BASE}/${id}`, { params: motivo ? { motivo } : undefined }).then((r) => r.data),
 
   // Gera mais exemplos para um conteúdo já existente
   gerarExemplos: (data: GerarExemplosRequest) =>

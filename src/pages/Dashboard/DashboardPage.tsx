@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { BookOpen, Dumbbell, MessageSquare, TrendingUp, RefreshCcw } from 'lucide-react'
+import { BookOpen, Dumbbell, MessageSquare, TrendingUp, RefreshCcw, Download } from 'lucide-react'
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -8,12 +8,15 @@ import { StatCard } from '@/components/ui/Card'
 import { Loading } from '@/components/ui/Loading'
 import { Alert } from '@/components/ui/Alert'
 import { Select } from '@/components/ui/Select'
+import { Button } from '@/components/ui/Button'
 import { conteudoService } from '@/services/conteudoService'
 import { exercicioService } from '@/services/exercicioService'
 import { respostaService } from '@/services/respostaService'
 import { revisaoService } from '@/services/revisaoService'
 import { estatisticaService } from '@/services/estatisticaService'
 import { usuarioService } from '@/services/usuarioService'
+import { exportacaoService } from '@/services/exportacaoService'
+import { useAuth } from '@/context/AuthContext'
 import type { Usuario, EstatisticaDia } from '@/types'
 import { formatPercent, formatDate } from '@/utils/format'
 
@@ -30,6 +33,22 @@ export function DashboardPage() {
   const [chartData, setChartData]             = useState<EstatisticaDia[]>([])
   const [loading, setLoading]                 = useState(true)
   const [error, setError]                     = useState<string | null>(null)
+
+  const { isAdmin } = useAuth()
+  const [exportando, setExportando]           = useState(false)
+  const [exportMsg, setExportMsg]             = useState<string | null>(null)
+
+  async function handleExportar() {
+    setExportando(true)
+    setExportMsg(null)
+    try {
+      await exportacaoService.validacaoPriorizacao()
+    } catch (e: any) {
+      setExportMsg(e?.message ?? 'Falha ao gerar o CSV de validação.')
+    } finally {
+      setExportando(false)
+    }
+  }
 
   // Carrega usuários + totais globais
   useEffect(() => {
@@ -93,17 +112,32 @@ export function DashboardPage() {
           <h1 className="text-2xl font-bold text-slate-800">Dashboard</h1>
           <p className="text-sm text-slate-500 mt-0.5">Visão geral do sistema</p>
         </div>
-        {usuarioOptions.length > 0 && (
-          <div className="w-full sm:w-56">
-            <Select
-              options={usuarioOptions}
-              value={selectedUsuarioId}
-              onChange={(e) => setSelectedUsuarioId(e.target.value)}
-              placeholder="Selecionar usuário"
-            />
-          </div>
-        )}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+          {usuarioOptions.length > 0 && (
+            <div className="w-full sm:w-56">
+              <Select
+                options={usuarioOptions}
+                value={selectedUsuarioId}
+                onChange={(e) => setSelectedUsuarioId(e.target.value)}
+                placeholder="Selecionar usuário"
+              />
+            </div>
+          )}
+          {isAdmin && (
+            <Button
+              variant="outline"
+              icon={<Download size={15} />}
+              loading={exportando}
+              onClick={handleExportar}
+              title="Exporta um CSV único (todos os usuários) com score/faixa de prioridade e desempenho observado, para validação empírica da heurística."
+            >
+              Exportar validação (CSV)
+            </Button>
+          )}
+        </div>
       </div>
+
+      {exportMsg && <Alert type="error" message={exportMsg} className="mb-4" />}
 
       {/* Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-8">

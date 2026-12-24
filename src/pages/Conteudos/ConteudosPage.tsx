@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Loading } from '@/components/ui/Loading'
 import { Alert } from '@/components/ui/Alert'
 import { ConfirmModal } from '@/components/ui/Modal'
+import { OuvirChines } from '@/components/ui/OuvirChines'
 import { useAsync } from '@/hooks/useAsync'
 import { useToastContext } from '@/context/ToastContext'
 import { conteudoService } from '@/services/conteudoService'
@@ -111,7 +112,10 @@ export function ConteudosPage() {
       key: 'hanzi',
       header: 'Hanzi',
       render: (c: Conteudo) => (
-        <span className="hanzi text-lg font-medium text-slate-800">{c.hanzi}</span>
+        <span className="inline-flex items-center gap-1">
+          <span className="hanzi text-lg font-medium text-slate-800">{c.hanzi}</span>
+          <OuvirChines texto={c.hanzi} size="sm" />
+        </span>
       ),
     },
     { key: 'pinyin', header: 'Pinyin' },

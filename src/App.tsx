@@ -17,10 +17,13 @@ import { IAPage } from '@/pages/IA/IAPage'
 import { EstatisticasPage } from '@/pages/Estatisticas/EstatisticasPage'
 import { TemasPage } from '@/pages/Temas/TemasPage'
 import { TagsPage } from '@/pages/Tags/TagsPage'
+import { ExperimentoPage } from '@/pages/Experimento/ExperimentoPage'
+import { ExperimentoAdminPage } from '@/pages/Experimento/ExperimentoAdminPage'
+import { ForaDoExperimento } from '@/components/auth/ForaDoExperimento'
 
 function DashboardRouter() {
   const { isAdmin } = useAuth()
-  return isAdmin ? <AdminDashboardPage /> : <AlunoDashboardPage />
+  return isAdmin ? <AdminDashboardPage /> : <ForaDoExperimento><AlunoDashboardPage /></ForaDoExperimento>
 }
 
 export default function App() {
@@ -32,10 +35,11 @@ export default function App() {
       {/* Protected */}
       <Route element={<PrivateRoute><MainLayout /></PrivateRoute>}>
         <Route path="/" element={<DashboardRouter />} />
-        <Route path="/quiz" element={<QuizPage />} />
-        <Route path="/revisoes" element={<RevisoesPage />} />
-        <Route path="/recomendacoes" element={<RecomendacoesPage />} />
-        <Route path="/estatisticas" element={<EstatisticasPage />} />
+        <Route path="/quiz" element={<ForaDoExperimento><QuizPage /></ForaDoExperimento>} />
+        <Route path="/revisoes" element={<ForaDoExperimento><RevisoesPage /></ForaDoExperimento>} />
+        <Route path="/recomendacoes" element={<ForaDoExperimento><RecomendacoesPage /></ForaDoExperimento>} />
+        <Route path="/estatisticas" element={<ForaDoExperimento><EstatisticasPage /></ForaDoExperimento>} />
+        <Route path="/experimento" element={<ExperimentoPage />} />
 
         {/* Admin only */}
         <Route path="/admin" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
@@ -45,6 +49,7 @@ export default function App() {
         <Route path="/ia" element={<AdminRoute><IAPage /></AdminRoute>} />
         <Route path="/temas" element={<AdminRoute><TemasPage /></AdminRoute>} />
         <Route path="/tags" element={<AdminRoute><TagsPage /></AdminRoute>} />
+        <Route path="/admin/experimento" element={<AdminRoute><ExperimentoAdminPage /></AdminRoute>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

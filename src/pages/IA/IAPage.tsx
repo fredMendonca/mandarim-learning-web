@@ -15,8 +15,9 @@ import { Loading } from '@/components/ui/Loading'
 import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
-import { Modal, ConfirmModal } from '@/components/ui/Modal'
+import { Modal } from '@/components/ui/Modal'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { OuvirChines } from '@/components/ui/OuvirChines'
 import { useFetch } from '@/hooks/useFetch'
 import { useAsync } from '@/hooks/useAsync'
 import { useToastContext } from '@/context/ToastContext'
@@ -64,6 +65,15 @@ const objetivoOptions = [
   { value: 'GRAMATICA',    label: 'Gramática' },
 ]
 
+// Critérios humanos de avaliação (rubrica registrada como motivo da rejeição)
+const MOTIVOS_REJEICAO = [
+  'H1: tradução incorreta ou imprecisa',
+  'H2: pinyin ou tons não correspondem ao hanzi',
+  'H3: nível HSK ou dificuldade inadequados',
+  'H4: exemplo/explicação incorretos ou inadequados ao contexto',
+  'Falha nos critérios automáticos (C1–C5)',
+]
+
 const idiomaOptions = [
   { value: 'Português', label: 'Português' },
   { value: 'English',   label: 'English' },
@@ -87,6 +97,7 @@ export function IAPage() {
   // Estados locais
   const [approvingId, setApprovingId] = useState<string | null>(null)
   const [rejectId, setRejectId] = useState<string | null>(null)
+  const [rejectMotivo, setRejectMotivo] = useState<string>(MOTIVOS_REJEICAO[0])
   const [detailItem, setDetailItem] = useState<ConteudoIA | null>(null)
   const [editItem, setEditItem] = useState<ConteudoGeradoIA | null>(null)
   const [editItemId, setEditItemId] = useState<string | null>(null)
@@ -161,8 +172,8 @@ export function IAPage() {
   async function handleRejeitar() {
     if (!rejectId) return
     try {
-      await runRejeitar(iaService.rejeitar(rejectId))
-      toast.success('Conteúdo removido.')
+      await runRejeitar(iaService.rejeitar(rejectId, rejectMotivo))
+      toast.success('Conteúdo rejeitado e motivo registrado.')
       refetch()
     } catch (e: any) {
       toast.error(e?.message ?? 'Erro ao remover.')
@@ -217,6 +228,7 @@ export function IAPage() {
       <div className="bg-slate-50 rounded-lg p-3 space-y-2">
         <div className="flex items-baseline gap-2 flex-wrap">
           <span className="hanzi text-xl font-medium text-slate-800">{item.hanzi}</span>
+          <OuvirChines texto={item.hanzi} size="sm" className="self-center" />
           <span className="text-sm text-slate-500">{item.pinyin}</span>
         </div>
         <p className="text-sm text-slate-700 font-medium">{item.traducao}</p>
@@ -225,7 +237,9 @@ export function IAPage() {
         )}
         {item.exemploHanzi && (
           <div className="border-l-2 border-primary-200 pl-3 space-y-0.5">
-            <p className="hanzi text-sm text-slate-700">{item.exemploHanzi}</p>
+            <p className="hanzi text-sm text-slate-700">
+              {item.exemploHanzi} <OuvirChines texto={item.exemploHanzi} size="sm" />
+            </p>
             {item.exemploPinyin && <p className="text-xs text-slate-500">{item.exemploPinyin}</p>}
             {item.exemploTraduzido && <p className="text-xs text-slate-600">{item.exemploTraduzido}</p>}
           </div>
@@ -436,6 +450,37 @@ export function IAPage() {
                         </div>
                       )}
 
+                      {/* Critérios automáticos (C1–C8 / L1) */}
+                      {item.validacao && (
+                        <div
+                          className={`rounded-lg border p-2 text-xs ${
+                            item.validacao.itensValidos === item.validacao.quantidadeGerada && item.validacao.quantidadeConforme
+                              ? 'border-green-200 bg-green-50 text-green-800'
+                              : 'border-amber-200 bg-amber-50 text-amber-800'
+                          }`}
+                          role="status"
+                        >
+                          <p className="font-semibold">
+                            Critérios automáticos: {item.validacao.itensValidos}/{item.validacao.quantidadeGerada} itens
+                            conformes ({Math.round(item.validacao.taxaConformidade)}%)
+                          </p>
+                          {!item.validacao.quantidadeConforme && (
+                            <p>L1: solicitados {item.validacao.quantidadeSolicitada}, gerados {item.validacao.quantidadeGerada}.</p>
+                          )}
+                          <ul className="mt-1 space-y-0.5">
+                            {item.validacao.itens
+                              .filter((it) => it.verificacoes.some((v) => !v.aprovado))
+                              .map((it) => (
+                                <li key={it.indice}>
+                                  <span className="font-mono">{it.hanzi || '(sem hanzi)'}</span>
+                                  {it.aprovado ? ' — alerta: ' : ' — será descartado: '}
+                                  {it.verificacoes.filter((v) => !v.aprovado).map((v) => v.codigo).join(', ')}
+                                </li>
+                              ))}
+                          </ul>
+                        </div>
+                      )}
+
                       {/* Prompt (colapsável) */}
                       {item.prompt && !item.parametros && (
                         <p className="text-xs text-slate-500 italic line-clamp-2">
@@ -550,15 +595,33 @@ export function IAPage() {
         )}
       </Modal>
 
-      {/* ── Confirm de rejeição ── */}
-      <ConfirmModal
+      {/* ── Rejeição com motivo (critérios humanos H1–H4) ── */}
+      <Modal
         open={rejectId !== null}
-        message="Deseja excluir este conteúdo gerado? Esta ação não pode ser desfeita."
-        onConfirm={handleRejeitar}
-        onCancel={() => setRejectId(null)}
-        confirmLabel="Excluir"
-        danger
-      />
+        onClose={() => setRejectId(null)}
+        title="Rejeitar conteúdo gerado"
+        size="md"
+      >
+        <div className="space-y-3">
+          <label htmlFor="motivo-rejeicao" className="block text-sm font-medium text-slate-700">
+            Motivo da rejeição
+          </label>
+          <select
+            id="motivo-rejeicao"
+            className="w-full rounded-lg border border-slate-300 p-2 text-sm"
+            value={rejectMotivo}
+            onChange={(e) => setRejectMotivo(e.target.value)}
+          >
+            {MOTIVOS_REJEICAO.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setRejectId(null)}>Cancelar</Button>
+            <Button onClick={handleRejeitar} className="bg-red-600 hover:bg-red-700">Rejeitar</Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

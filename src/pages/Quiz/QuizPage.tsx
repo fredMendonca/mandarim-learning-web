@@ -8,9 +8,11 @@ import { Alert } from '@/components/ui/Alert'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { OuvirChines } from '@/components/ui/OuvirChines'
 import { usuarioService } from '@/services/usuarioService'
 import { exercicioService } from '@/services/exercicioService'
 import { respostaService } from '@/services/respostaService'
+import { useAuth } from '@/context/AuthContext'
 import type { Usuario, Exercicio, Alternativa } from '@/types'
 import { formatTipoExercicio, dificuldadeLabel } from '@/utils/format'
 import clsx from 'clsx'
@@ -32,6 +34,11 @@ const QUANTIDADE_OPTIONS = [
   { value: '20', label: '20 questões' },
   { value: 'todas', label: 'Todas' },
 ]
+
+// Conteúdos que compõem o experimento de validação (10 conteúdos da cartilha).
+// No "modo experimento" o quiz usa SOMENTE questões destes conteúdos, garantindo
+// que nada fora da cartilha caia para os participantes.
+const CONTEUDOS_EXPERIMENTO = ['14', '15', '20', '42', '43', '44', '45', '46', '47', '48']
 
 // Extrai o texto de uma alternativa independente do formato que a API retornar
 function textoAlternativa(alt: Alternativa | string): string {
@@ -56,11 +63,13 @@ function embaralhar<T>(arr: T[]): T[] {
 }
 
 export function QuizPage() {
+  const { user, isAdmin } = useAuth()
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [todosExercicios, setTodosExercicios] = useState<Exercicio[]>([])
   const [exerciciosQuiz, setExerciciosQuiz] = useState<Exercicio[]>([])
   const [selectedUsuarioId, setSelectedUsuarioId] = useState<string>('')
   const [quantidade, setQuantidade] = useState<string>('10')
+  const [modoExperimento, setModoExperimento] = useState<boolean>(false)
   const [loadingInit, setLoadingInit] = useState(true)
   const [usuariosError, setUsuariosError] = useState<string | null>(null)
   const [exerciciosError, setExerciciosError] = useState<string | null>(null)
@@ -81,6 +90,15 @@ export function QuizPage() {
     let mounted = true
 
     async function loadUsuarios() {
+      // Aluno: usa sempre o próprio usuário logado
+      if (!isAdmin) {
+        if (user?.id) {
+          setUsuarios(user ? [{ id: user.id, nome: user.nome } as Usuario] : [])
+          setSelectedUsuarioId(user.id)
+        }
+        return
+      }
+      // Admin: carrega lista de usuários para seleção manual
       try {
         const users = await usuarioService.listar()
         if (!mounted) return
@@ -112,10 +130,20 @@ export function QuizPage() {
     return () => { mounted = false }
   }, [])
 
-  // Calcula quantidade efetiva
-  const quantidadeEfetiva = quantidade === 'todas'
-    ? todosExercicios.length
-    : Math.min(Number(quantidade) || 10, todosExercicios.length)
+  // Pool de exercícios efetivamente disponível (respeita o modo experimento)
+  const exerciciosDisponiveis = modoExperimento
+    ? todosExercicios.filter((e) =>
+        CONTEUDOS_EXPERIMENTO.includes(String(e.conteudoId ?? e.conteudo?.id ?? '')))
+    : todosExercicios
+
+  // Calcula quantidade efetiva.
+  // No modo experimento usa SEMPRE todas as questões dos conteúdos da cartilha
+  // (10 conteúdos × 3 = 30), ignorando o seletor de quantidade.
+  const quantidadeEfetiva = modoExperimento
+    ? exerciciosDisponiveis.length
+    : quantidade === 'todas'
+      ? exerciciosDisponiveis.length
+      : Math.min(Number(quantidade) || 10, exerciciosDisponiveis.length)
 
   // Exercício atual do quiz
   const exercicioAtual: Exercicio | undefined = exerciciosQuiz[currentIndex]
@@ -131,10 +159,10 @@ export function QuizPage() {
 
   function startQuiz() {
     if (!selectedUsuarioId) return
-    if (todosExercicios.length === 0) return
+    if (exerciciosDisponiveis.length === 0) return
 
-    // Embaralha e limita a quantidade selecionada
-    const embaralhados = embaralhar(todosExercicios)
+    // Embaralha e limita à quantidade efetiva (no modo experimento = todas do pool)
+    const embaralhados = embaralhar(exerciciosDisponiveis)
     const selecionados = embaralhados.slice(0, quantidadeEfetiva)
 
     setExerciciosQuiz(selecionados)
@@ -268,50 +296,87 @@ export function QuizPage() {
 
           {usuarios.length > 0 && (
             <Card className="p-6 space-y-5">
-              {/* Seleção de usuário */}
-              <div>
-                <p className="text-sm font-medium text-slate-700 mb-2">Selecionar usuário</p>
-                <Select
-                  options={usuarioOptions}
-                  value={selectedUsuarioId ?? ''}
-                  onChange={(e) => setSelectedUsuarioId(e.target.value)}
-                  placeholder="Escolha um usuário"
-                />
-              </div>
+              {/* Seleção de usuário — apenas para admin */}
+              {isAdmin ? (
+                <div>
+                  <p className="text-sm font-medium text-slate-700 mb-2">Selecionar usuário</p>
+                  <Select
+                    options={usuarioOptions}
+                    value={selectedUsuarioId ?? ''}
+                    onChange={(e) => setSelectedUsuarioId(e.target.value)}
+                    placeholder="Escolha um usuário"
+                  />
+                </div>
+              ) : (
+                <p className="text-sm text-slate-600">
+                  Praticando como <strong>{user?.nome}</strong>
+                </p>
+              )}
 
-              {/* Quantidade de questões */}
+              {/* Modo experimento — restringe aos conteúdos da cartilha */}
+              <label className="flex items-start gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={modoExperimento}
+                  onChange={(e) => setModoExperimento(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                />
+                <span className="text-sm text-slate-700">
+                  <strong>Modo experimento</strong>
+                  <span className="block text-xs text-slate-500">
+                    Usa apenas os {CONTEUDOS_EXPERIMENTO.length} conteúdos da cartilha
+                    (todas as questões deles). Garante que nada fora da cartilha caia no quiz.
+                  </span>
+                </span>
+              </label>
+
+              {/* Quantidade de questões — desabilitada no modo experimento */}
               <div>
                 <p className="text-sm font-medium text-slate-700 mb-2">Quantidade de questões</p>
                 <Select
                   options={QUANTIDADE_OPTIONS}
                   value={quantidade}
                   onChange={(e) => setQuantidade(e.target.value)}
+                  disabled={modoExperimento}
                 />
+                {modoExperimento && (
+                  <p className="text-xs text-slate-400 mt-1">
+                    No modo experimento, todas as questões dos conteúdos da cartilha são usadas.
+                  </p>
+                )}
               </div>
 
               {/* Info de exercícios */}
               <div className="bg-slate-50 rounded-lg px-4 py-3 space-y-2">
                 <div className="flex items-center justify-between text-sm text-slate-500">
-                  <span>Exercícios disponíveis</span>
-                  <Badge variant={todosExercicios.length > 0 ? 'info' : 'warning'}>
-                    {todosExercicios.length}
+                  <span>{modoExperimento ? 'Questões da cartilha' : 'Exercícios disponíveis'}</span>
+                  <Badge variant={exerciciosDisponiveis.length > 0 ? 'info' : 'warning'}>
+                    {exerciciosDisponiveis.length}
                   </Badge>
                 </div>
-                {todosExercicios.length > 0 && (
+                {exerciciosDisponiveis.length > 0 && (
                   <div className="flex items-center gap-2 text-xs text-slate-600">
                     <Shuffle size={12} className="text-slate-400" />
                     <span>
                       Você responderá <strong>{quantidadeEfetiva}</strong> de{' '}
-                      <strong>{todosExercicios.length}</strong> exercícios disponíveis.
+                      <strong>{exerciciosDisponiveis.length}</strong>{' '}
+                      {modoExperimento ? 'questões da cartilha.' : 'exercícios disponíveis.'}
                     </span>
                   </div>
                 )}
               </div>
 
+              {modoExperimento && exerciciosDisponiveis.length === 0 && (
+                <Alert
+                  type="warning"
+                  message="Nenhuma questão dos conteúdos da cartilha foi encontrada. Verifique se os exercícios dos conteúdos do experimento existem no banco."
+                />
+              )}
+
               <Button
                 className="w-full"
                 onClick={startQuiz}
-                disabled={!selectedUsuarioId || todosExercicios.length === 0}
+                disabled={!selectedUsuarioId || exerciciosDisponiveis.length === 0}
                 icon={<Brain size={15} />}
               >
                 Iniciar Quiz
@@ -373,7 +438,8 @@ export function QuizPage() {
                   </p>
                   {!r.correta && (
                     <p className="text-slate-500">
-                      Esperada: <strong className="hanzi">{r.exercicio.respostaEsperada}</strong>
+                      Esperada: <strong className="hanzi">{r.exercicio.respostaEsperada}</strong>{' '}
+                      <OuvirChines texto={r.exercicio.respostaEsperada} size="sm" />
                     </p>
                   )}
                   {r.feedback && (
@@ -440,10 +506,13 @@ export function QuizPage() {
           {conteudoInfo && (
             <span className="text-xs text-slate-400 hanzi ml-1">{conteudoInfo}</span>
           )}
+          <OuvirChines texto={exercicioAtual.conteudo?.hanzi} size="sm" />
         </div>
 
         {/* Enunciado */}
-        <p className="text-base font-medium text-slate-800">{exercicioAtual.enunciado}</p>
+        <p className="text-base font-medium text-slate-800">
+          {exercicioAtual.enunciado} <OuvirChines texto={exercicioAtual.enunciado} size="sm" />
+        </p>
 
         {/* ── Estado: respondendo ── */}
         {state === 'answering' && (
@@ -522,7 +591,8 @@ export function QuizPage() {
                 </p>
                 {!lastResult.correta && (
                   <p className="text-sm text-slate-600 mt-1">
-                    Resposta esperada: <span className="hanzi font-medium">{exercicioAtual.respostaEsperada}</span>
+                    Resposta esperada: <span className="hanzi font-medium">{exercicioAtual.respostaEsperada}</span>{' '}
+                    <OuvirChines texto={exercicioAtual.respostaEsperada} size="sm" />
                   </p>
                 )}
                 {lastResult.feedback && (

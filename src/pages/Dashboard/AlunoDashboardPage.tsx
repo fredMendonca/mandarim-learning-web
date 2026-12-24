@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Loading } from '@/components/ui/Loading'
 import { Alert } from '@/components/ui/Alert'
+import { OuvirChines } from '@/components/ui/OuvirChines'
 import api from '@/lib/axios'
 import { useNavigate } from 'react-router-dom'
 
@@ -229,6 +230,7 @@ export function AlunoDashboardPage() {
                     <div>
                       <div className="flex items-baseline gap-2">
                         <span className="hanzi text-lg font-medium text-slate-800">{rec.hanzi}</span>
+                        <OuvirChines texto={rec.hanzi} size="sm" className="self-center" />
                         <span className="text-sm text-slate-500">{rec.pinyin}</span>
                         <span className="text-sm text-slate-600">— {rec.traducao}</span>
                       </div>
@@ -301,6 +303,7 @@ export function AlunoDashboardPage() {
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-mono text-slate-400 w-5">{i + 1}.</span>
                   <span className="hanzi text-lg font-medium text-slate-800">{p.hanzi}</span>
+                  <OuvirChines texto={p.hanzi} size="sm" />
                   <span className="text-sm text-slate-500">{p.pinyin}</span>
                   <span className="text-sm text-slate-600">— {p.traducao}</span>
                 </div>
@@ -320,7 +323,9 @@ export function AlunoDashboardPage() {
                 <Star size={16} className="text-purple-600" />
                 <h3 className="text-sm font-semibold text-purple-800">Próxima Revisão Prioritária</h3>
               </div>
-              <p className="hanzi text-2xl font-medium text-slate-800">{data.proximaRevisao.hanzi}</p>
+              <p className="hanzi text-2xl font-medium text-slate-800">
+                {data.proximaRevisao.hanzi} <OuvirChines texto={data.proximaRevisao.hanzi} />
+              </p>
               <p className="text-sm text-slate-500">{data.proximaRevisao.pinyin} — {data.proximaRevisao.traducao}</p>
             </div>
             <Button size="sm" icon={<Play size={13} />} onClick={() => navigate('/revisoes')}>
